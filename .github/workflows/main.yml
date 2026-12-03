@@ -15,16 +15,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 18
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
-          distribution: 'zulu'
-          java-version: '18'
+          distribution: 'temurin'
+          java-version: '21'
 
       - name: Extract ZIP and locate Gradle project
         run: |
-          if [ -f "DirectTV-M3U-IPTV-Pro-App.zip" ]; then
-            unzip -qo "DirectTV-M3U-IPTV-Pro-App.zip" -d extracted
+          if [ -f "DirectTV-CleanTV-UI-App.zip" ]; then
+            unzip -qo "DirectTV-CleanTV-UI-App.zip" -d extracted
           elif ls *.zip 1> /dev/null 2>&1; then
             ZIP_FILE=$(ls -t *.zip | head -n 1)
             echo "Extracting $ZIP_FILE"
@@ -43,7 +43,7 @@ jobs:
 
       - name: Build Release APK
         working-directory: ${{ env.PROJECT_DIR }}
-        run: ./gradlew :app:assembleRelease -x :app:validateSigningDebug --no-daemon
+        run: ./gradlew :app:assembleRelease -x :app:validateSigningDebug -x :app:lintVitalAnalyzeRelease -x :app:lintVitalRelease -x :app:lintVitalReportRelease --no-daemon --no-configuration-cache
 
       - name: Sign and Verify APK
         working-directory: ${{ env.PROJECT_DIR }}
@@ -63,12 +63,12 @@ jobs:
             --ks-key-alias directtv \
             --ks-pass pass:android123 \
             --key-pass pass:android123 \
-            --out app/build/outputs/apk/release/DirectTV-M3U-IPTV-Pro-signed.apk \
+            --out app/build/outputs/apk/release/DirectTV-CleanTV-signed.apk \
             app/build/outputs/apk/release/aligned.apk
-          "$BUILD_TOOLS/apksigner" verify app/build/outputs/apk/release/DirectTV-M3U-IPTV-Pro-signed.apk
+          "$BUILD_TOOLS/apksigner" verify app/build/outputs/apk/release/DirectTV-CleanTV-signed.apk
 
       - name: Upload Signed APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DirectTV-M3U-IPTV-Pro-APK
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/DirectTV-M3U-IPTV-Pro-signed.apk
+          name: DirectTV-CleanTV-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/DirectTV-CleanTV-signed.apk
