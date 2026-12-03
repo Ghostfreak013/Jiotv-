@@ -1,4 +1,4 @@
-name: Build Direct TV M3U IPTV APK from ZIP
+name: Build Direct TV M3U IPTV APK
 
 on:
   push:
@@ -21,20 +21,10 @@ jobs:
           distribution: 'zulu'
           java-version: '18'
 
-      - name: Create Android debug keystore
-        run: |
-          mkdir -p ~/.android
-          if [ ! -f ~/.android/debug.keystore ]; then
-            keytool -genkey -v -keystore ~/.android/debug.keystore \
-              -storepass android -alias androiddebugkey -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
-
       - name: Extract ZIP and locate Gradle project
         run: |
-          if [ -f "DirectTV-M3U-IPTV-DRM-App.zip" ]; then
-            unzip -qo "DirectTV-M3U-IPTV-DRM-App.zip" -d extracted
+          if [ -f "DirectTV-M3U-IPTV-Pro-App.zip" ]; then
+            unzip -qo "DirectTV-M3U-IPTV-Pro-App.zip" -d extracted
           elif ls *.zip 1> /dev/null 2>&1; then
             ZIP_FILE=$(ls -t *.zip | head -n 1)
             echo "Extracting $ZIP_FILE"
@@ -51,12 +41,34 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
           chmod +x "$GRADLEW_PATH"
 
-      - name: Build Debug APK
+      - name: Build Release APK
         working-directory: ${{ env.PROJECT_DIR }}
-        run: ./gradlew :app:assembleDebug --no-daemon
+        run: ./gradlew :app:assembleRelease -x :app:validateSigningDebug --no-daemon
 
-      - name: Upload APK Artifact
+      - name: Sign and Verify APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          echo "Using build-tools: $BUILD_TOOLS"
+
+          keytool -genkey -v -keystore release-key.jks -storetype JKS \
+            -storepass android123 -alias directtv -keypass android123 \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=DirectTV,O=DirectTV,C=IN"
+
+          UNSIGNED_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" app/build/outputs/apk/release/aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks release-key.jks \
+            --ks-key-alias directtv \
+            --ks-pass pass:android123 \
+            --key-pass pass:android123 \
+            --out app/build/outputs/apk/release/DirectTV-M3U-IPTV-Pro-signed.apk \
+            app/build/outputs/apk/release/aligned.apk
+          "$BUILD_TOOLS/apksigner" verify app/build/outputs/apk/release/DirectTV-M3U-IPTV-Pro-signed.apk
+
+      - name: Upload Signed APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DirectTV-M3U-IPTV-DRM-APK
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          name: DirectTV-M3U-IPTV-Pro-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/DirectTV-M3U-IPTV-Pro-signed.apk
