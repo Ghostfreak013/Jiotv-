@@ -1,4 +1,4 @@
-name: Build Direct TV M3U IPTV APK
+name: Build TV Bridge Live TV APK
 
 on:
   push:
@@ -21,10 +21,13 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Extract ZIP and locate Gradle project
         run: |
-          if [ -f "DirectTV-CleanTV-UI-App.zip" ]; then
-            unzip -qo "DirectTV-CleanTV-UI-App.zip" -d extracted
+          if [ -f "TVBridge-LiveTV-Minimal-v2.6.zip" ]; then
+            unzip -qo "TVBridge-LiveTV-Minimal-v2.6.zip" -d extracted
           elif ls *.zip 1> /dev/null 2>&1; then
             ZIP_FILE=$(ls -t *.zip | head -n 1)
             echo "Extracting $ZIP_FILE"
@@ -52,23 +55,23 @@ jobs:
           echo "Using build-tools: $BUILD_TOOLS"
 
           keytool -genkey -v -keystore release-key.jks -storetype JKS \
-            -storepass android123 -alias directtv -keypass android123 \
+            -storepass android123 -alias tvbridge -keypass android123 \
             -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=DirectTV,O=DirectTV,C=IN"
+            -dname "CN=TV Bridge Live TV,O=TVBridge,C=IN"
 
           UNSIGNED_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" app/build/outputs/apk/release/aligned.apk
           "$BUILD_TOOLS/apksigner" sign \
             --ks release-key.jks \
-            --ks-key-alias directtv \
+            --ks-key-alias tvbridge \
             --ks-pass pass:android123 \
             --key-pass pass:android123 \
-            --out app/build/outputs/apk/release/DirectTV-CleanTV-signed.apk \
+            --out app/build/outputs/apk/release/TVBridge-LiveTV-v2.6-signed.apk \
             app/build/outputs/apk/release/aligned.apk
-          "$BUILD_TOOLS/apksigner" verify app/build/outputs/apk/release/DirectTV-CleanTV-signed.apk
+          "$BUILD_TOOLS/apksigner" verify app/build/outputs/apk/release/TVBridge-LiveTV-v2.6-signed.apk
 
       - name: Upload Signed APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DirectTV-CleanTV-APK
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/DirectTV-CleanTV-signed.apk
+          name: TVBridge-LiveTV-v2.6-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/TVBridge-LiveTV-v2.6-signed.apk
